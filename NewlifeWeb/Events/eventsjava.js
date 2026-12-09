@@ -1,6 +1,6 @@
 // Edit the events here. date is year-month-day (month 1-12).
 const events = [
-  { date: "2026-12-10", title: "Young Adults Gathering", time: "18:00 - 20:00", place: "New Life Church Hall", about: "Join our young adults as we fellowship, pray and grow together." },
+  { date: "2026-12-09", title: "Young Adults Gathering", time: "18:30 - 19:30", place: "House", about: "Join our young adults as we fellowship, pray and grow together." },
   { date: "2026-12-17", title: "Prayer Night", time: "19:00 - 20:30", place: "New Life Church", about: "A time of prayer, worship and seeking God together." },
   { date: "2026-12-19", title: "Community Outreach", time: "09:00 - 12:00", place: "City Centre", about: "Let's make a difference together in our community." }
 ];
@@ -10,6 +10,7 @@ const shortMonths = months.map(m => m.slice(0, 3).toUpperCase());
 const daysBox = document.getElementById("days");
 const title = document.getElementById("monthName");
 const list = document.getElementById("upcomingList");
+const heading = document.getElementById("upcomingTitle");
 
 const now = new Date();
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -42,16 +43,22 @@ function draw() {
 }
 
 function upcoming() {
-  const next = events.filter(e => e.date >= todayKey).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
-  if (!next.length) { list.innerHTML = '<li class="empty">No upcoming events yet.</li>'; return; }
-  list.innerHTML = next.map(e => {
+  const prefix = key(year, month, 1).slice(0, 7);
+  const isNow = year === now.getFullYear() && month === now.getMonth();
+  heading.textContent = isNow ? "Upcoming Events" : `${months[month]} Events`;
+
+  const shown = events
+    .filter(e => e.date.startsWith(prefix) && (!isNow || e.date >= todayKey))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!shown.length) { list.innerHTML = '<li class="empty">No events this month yet.</li>'; return; }
+  list.innerHTML = shown.map(e => {
     const [y, m, d] = e.date.split("-").map(Number);
     return `<li><div class="badge">${shortMonths[m - 1]}<b>${d}</b></div><div><h4>${e.title}</h4><p>${e.time}<br>${e.place}</p></div></li>`;
   }).join("");
 }
 
-document.getElementById("prev").addEventListener("click", () => { month--; if (month < 0) { month = 11; year--; } draw(); });
-document.getElementById("next").addEventListener("click", () => { month++; if (month > 11) { month = 0; year++; } draw(); });
+document.getElementById("prev").addEventListener("click", () => { month--; if (month < 0) { month = 11; year--; } draw(); upcoming(); });
+document.getElementById("next").addEventListener("click", () => { month++; if (month > 11) { month = 0; year++; } draw(); upcoming(); });
 
 draw();
 upcoming();
