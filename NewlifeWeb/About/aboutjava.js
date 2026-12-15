@@ -50,7 +50,17 @@ if (box) {
   Promise.all(names.map(findPicture)).then(found => {
     const slides = found.filter(Boolean);
     if (!slides.length) return;
-    slides.forEach(img => { img.alt = "Our church community"; box.appendChild(img); });
+    box.classList.add("loaded");
+    // Each slide shows the whole picture, with a soft blurred copy filling the empty space
+    slides.forEach((img, i) => {
+      img.alt = "Our church community";
+      const slide = document.createElement("div");
+      slide.className = "slide";
+      slide.style.setProperty("--pic", `url("${img.src}")`);
+      slide.appendChild(img);
+      box.appendChild(slide);
+      slides[i] = slide;
+    });
 
     let current = Math.floor(Math.random() * slides.length);
     slides[current].classList.add("show");
