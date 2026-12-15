@@ -1,0 +1,253 @@
+"use strict";
+
+// Load server tools and the database.
+const express = require("express");
+const path = require("node:path");
+const database = require("./database");
+
+const app = express();
+const PORT = 3000;
+
+// Accept small JSON submissions from the prayer form.
+app.use(express.json({
+  limit: "16kb"
+}));
+// Administrator login and protected request management.
+app.use("/admin", require("./admin-routes"));
+
+// Prepare a database query with placeholders.
+// Submitted values are passed separately from the SQL.
+const savePrayerRequest = database.prepare(`
+  INSERT INTO prayer_requests (
+    full_name,
+    email,
+    phone,
+    contact_method,
+    request,
+    categories
+  )
+  VALUES (?, ?, ?, ?, ?, ?)
+`);
+
+// Receive and save a prayer request.
+app.post("/api/prayer-requests", (request, response) => {
+  // Accept requests from this local website only.
+  const allowedOrigins = [
+    `http://localhost:${PORT}`,
+    `http://127.0.0.1:${PORT}`
+  ];
+
+  if (!allowedOrigins.includes(request.get("origin"))) {
+    return response.status(403).json({
+      message: "Please submit through the local church website."
+    });
+  }
+
+  if (!request.is("application/json")) {
+    return response.status(415).json({
+      message: "The form must submit JSON."
+    });
+  }
+
+  const body = request.body;
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return response.status(400).json({
+      message: "Invalid form submission."
+    });
+  }
+
+  // Read text fields safely.
+  function readText(value) {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  const fullName = readText(body.fullName);
+  const email = readText(body.email);
+  const phone = readText(body.phone);
+  const contactMethod = readText(body.contactMethod);
+  const prayerText = readText(body.request);
+
+  // Validate again on the server.
+  if (!fullName || fullName.length > 100) {
+    return response.status(400).json({
+      message: "Please enter a name of 1–100 characters."
+    });
+  }
+
+  const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!emailLooksValid.test(email) || email.length > 254) {
+    return response.status(400).json({
+      message: "Please enter a valid email address."
+    });
+  }
+
+  if (prayerText.length < 10 || prayerText.length > 3000) {
+    return response.status(400).json({
+      message: "Your prayer request must contain 10–3,000 characters."
+    });
+  }
+
+  const allowedContactMethods = [
+    "email",
+    "phone",
+    "whatsapp",
+    "none"
+  ];
+
+  if (!allowedContactMethods.includes(contactMethod)) {
+    return response.status(400).json({
+      message: "Please select a valid contact method."
+    });
+  }
+
+  const needsPhone =
+    contactMethod === "phone" ||
+    contactMethod === "whatsapp";
+
+  if (phone.length > 30 || (needsPhone && !phone)) {
+    return response.status(400).json({
+      message: "Please check your phone number."
+    });
+  }
+
+  const allowedCategories = [
+    "personal",
+    "healing",
+    "family",
+    "work",
+    "spiritual",
+    "other"
+  ];
+
+  const categories = body.categories;
+
+  if (
+    !Array.isArray(categories) ||
+    categories.length > allowedCategories.length ||
+    !categories.every(value => allowedCategories.includes(value))
+  ) {
+    return response.status(400).json({
+      message: "Please check your prayer request categories."
+    });
+  }
+
+  // Save only after all checks pass.
+  savePrayerRequest.run(
+    fullName,
+    email,
+    phone,
+    contactMethod,
+    prayerText,
+    JSON.stringify([...new Set(categories)])
+  );
+
+  // Confirm only after the database saves the request.
+  response.status(201).json({
+    message: "Your prayer request has been saved successfully."
+  });
+});
+
+// Return visitors to the shared church website.
+app.get("/", (request, response) => {
+  response.redirect("https://drmluke.github.io/NewLife-Church/");
+});
+
+// Serve the church images.
+app.use(
+  "/Images",
+  express.static(path.join(__dirname, "Images"))
+)
+;
+
+// Serve HTML pages and stylesheets.
+app.get(/^\/[a-zA-Z0-9_-]+\.(html|css)$/, (request, response) => {
+  response.sendFile(request.path.slice(1), {
+    root: __dirname
+  });
+});
+
+// Serve the browser-side prayer script.
+app.get("/prayer.js", (request, response) => {
+  response.sendFile(path.join(__dirname, "prayer.js"));
+});
+
+// Serve the administrator login script.
+app.get("/admin-login.js", (request, response) => {
+  response.sendFile(path.join(__dirname, "admin-login.js"));
+});
+
+// Serve the administrator dashboard script.
+app.get("/admin-dashboard.js", (request, response) => {
+  response.sendFile(path.join(__dirname, "admin-dashboard.js"));
+});
+
+// Serve the event-management script.
+app.get("/admin-events.js", (request, response) => {
+  response.sendFile(path.join(__dirname, "admin-events.js"));
+});
+
+// Public visitors can read upcoming events.
+// Creating, editing and deleting still require administrator sign-in.
+app.get("/api/events", (request, response) => {
+  const events = database.prepare(`
+    SELECT
+      id,
+      title,
+      starts_at,
+      location,
+      description
+    FROM events
+    WHERE starts_at >= ?
+    ORDER BY starts_at ASC, id ASC
+    LIMIT 100
+  `).all(new Date().toISOString());
+
+  response.set("Cache-Control", "no-store");
+
+  response.json({ events });
+});
+
+// Serve the public Events page script.
+app.get("/events.js", (request, response) => {
+  response.sendFile(path.join(__dirname, "events.js"));
+});
+
+// Private database and server files have no public route.
+// There is no public endpoint for reading prayer requests.
+app.use((request, response) => {
+  response.status(404).send("Page not found.");
+});
+
+// Return useful API errors without exposing private details.
+app.use((error, request, response, next) => {
+  if (response.headersSent) {
+    return next(error);
+  }
+
+  if (request.path.startsWith("/api/")) {
+    const status =
+      error.status === 413 ? 413 :
+      error.status === 400 ? 400 :
+      500;
+
+    return response.status(status).json({
+      message:
+        status === 413
+          ? "The submitted form is too large."
+          : status === 400
+            ? "The submitted form could not be read."
+            : "The request could not be saved. Please try again."
+    });
+  }
+
+  response
+    .status(error.status === 404 ? 404 : 500)
+    .send("The page could not be loaded.");
+});
+
+// Start the local server.
+app.listen(PORT, "127.0.0.1", () => {
+  console.log(`Website running at http://localhost:${PORT}`);
+});

@@ -1,0 +1,139 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <!-- Browser settings -->
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Manage Events | New Life Church</title>
+
+    <!-- Reuse the administrator stylesheet -->
+    <link rel="stylesheet" href="styleadmin.css">
+
+    <!-- We will create this script next -->
+    <script src="admin-events.js" defer></script>
+  </head>
+
+  <body>
+    <!-- Loading and action feedback -->
+    <p id="event-status" role="status" tabindex="-1">
+      Checking your sign-in…
+    </p>
+
+    <!-- Only displayed after the server confirms sign-in -->
+    <main id="events-manager" class="admin-dashboard" hidden>
+      <header class="dashboard-header">
+        <div>
+          <p class="admin-label">
+            New Life Church administration
+          </p>
+
+          <h1>
+            Manage events
+          </h1>
+
+          <p>
+            Add, edit, or remove church events.
+          </p>
+        </div>
+
+        <a class="return-link" href="admin-dashboard.html">
+          Back to dashboard
+        </a>
+      </header>
+
+      <!-- Form for creating and updating events -->
+      <section class="event-editor" aria-labelledby="editor-heading">
+        <h2 id="editor-heading">
+          Add an event
+        </h2>
+
+        <form id="event-form">
+          <!-- Empty means create; an ID means edit -->
+          <input
+            id="event-id"
+            type="hidden"
+          >
+
+          <label for="event-title">
+            Event title (required)
+          </label>
+
+          <input
+            id="event-title"
+            name="title"
+            type="text"
+            maxlength="150"
+            required
+          >
+
+          <label for="event-start">
+            Date and time (required)
+          </label>
+
+          <input
+            id="event-start"
+            name="startsAt"
+            type="datetime-local"
+            aria-describedby="event-time-help"
+            required
+          >
+
+          <p id="event-time-help">
+            Enter South African time: SAST (UTC+2).
+          </p>
+
+          <label for="event-location">
+            Venue, address, or online joining information (required)
+          </label>
+
+          <input
+            id="event-location"
+            name="location"
+            type="text"
+            maxlength="250"
+            required
+          >
+
+          <label for="event-description">
+            Event description (required)
+          </label>
+
+          <textarea
+            id="event-description"
+            name="description"
+            rows="5"
+            maxlength="3000"
+            required
+          ></textarea>
+
+          <!-- Save creates or updates the selected event -->
+          <div class="event-form-actions">
+            <button id="save-event" type="submit" disabled>
+              Save event
+            </button>
+
+            <button id="cancel-edit" type="button" hidden>
+              Cancel editing
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Saved events will appear here -->
+      <section aria-labelledby="saved-events-heading">
+        <h2 id="saved-events-heading">
+          Saved events
+        </h2>
+
+        <div id="admin-events-list" class="requests-list"></div>
+      </section>
+    </main>
+
+    <noscript>
+      Enable JavaScript to manage events.
+    </noscript>
+  </body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <!-- Browser settings -->
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Administrator Dashboard | New Life Church</title>
+
+    <!-- Administrator styling and behaviour -->
+    <link rel="stylesheet" href="styleadmin.css">
+
+    <script src="admin-dashboard.js" defer></script>
+  </head>
+
+  <body>
+    <!-- Loading and error feedback -->
+    <p id="dashboard-status" role="status">
+      Checking your sign-in…
+    </p>
+
+    <!-- Shown after the server confirms your login -->
+    <main id="admin-dashboard" class="admin-dashboard" hidden>
+      <header class="dashboard-header">
+        <div>
+          <p class="admin-label">
+            New Life Church administration
+          </p>
+
+          <h1>
+            Prayer requests
+          </h1>
+
+          <p>
+            Your latest 100 requests. Submitted times are shown in UTC.
+          </p>
+        </div>
+
+        <!-- Dashboard actions -->
+        <div class="dashboard-actions">
+            <!-- Open event management -->
+  <a class="return-link" href="admin-events.html">
+    Manage Events
+  </a>
+          <button id="refresh-requests" type="button">
+            Refresh
+          </button>
+
+          <button id="sign-out" type="button">
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <!-- Requests are inserted safely by JavaScript -->
+      <section
+        id="requests-list"
+        class="requests-list"
+        aria-label="Saved prayer requests"
+      ></section>
+
+      <a class="return-link" href="https://drmluke.github.io/NewLife-Church/" target="_blank" rel="noopener noreferrer">
+        Return to website
+      </a>
+    </main>
+
+    <noscript>
+      Enable JavaScript to use the administrator dashboard.
+    </noscript>
+  </body>
+</html>
