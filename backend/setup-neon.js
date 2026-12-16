@@ -38,7 +38,20 @@ async function setupNeon() {
         password_hash TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+-- Existing accounts remain approved.
+ALTER TABLE administrators
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved'
+  CHECK (status IN ('pending', 'approved', 'rejected'));
 
+-- Future registrations start pending.
+ALTER TABLE administrators
+  ALTER COLUMN status SET DEFAULT 'pending';
+
+-- Only account managers will manage approvals.
+ALTER TABLE administrators
+  ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'staff'
+  CHECK (role IN ('staff', 'manager'));
+  
       CREATE TABLE IF NOT EXISTS prayer_requests (
         id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
         full_name TEXT NOT NULL,

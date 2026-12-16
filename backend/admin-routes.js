@@ -98,6 +98,73 @@ const allowedOrigins = process.env.NODE_ENV === "production"
   next();
 });
 
+
+// Limit new-account submissions.
+const registrationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: "Too many registrations. Please try again in an hour."
+  }
+});
+
+// New staff accounts must wait for manager approval.
+router.post(
+  "/register",
+  registrationLimiter,
+  async (request, response) => {
+    const username =
+      typeof request.body?.username === "string"
+        ? request.body.username.trim().toLowerCase()
+        : "";
+
+    const password =
+      typeof request.body?.password === "string"
+        ? request.body.password
+        : "";
+
+    const confirmation = request.body?.confirmation;
+
+    if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
+      return response.status(400).json({
+        message:
+          "Username must contain 3–50 letters, numbers, dots, underscores or hyphens."
+      });
+    }
+
+    if (password.length < 12 || password.length > 128) {
+      return response.status(400).json({
+        message: "Password must contain 12–128 characters."
+      });
+    }
+
+    if (password !== confirmation) {
+      return response.status(400).json({
+        message: "The passwords do not match."
+      });
+    }
+
+    const salt = randomBytes(16).toString("hex");
+    const hash = scryptSync(password, salt, 64).toString("hex");
+
+    await pool.query(
+      `INSERT INTO administrators (
+         username, password_salt, password_hash, status, role
+       )
+       VALUES ($1, $2, $3, 'pending', 'staff')
+       ON CONFLICT (username) DO NOTHING`,
+      [username, salt, hash]
+    );
+
+    response.status(202).json({
+      message:
+        "If this username is available, your account has been submitted for approval. Otherwise, choose another username or contact the church account manager."
+    });
+  }
+);
+
 // Limit repeated unsuccessful login attempts.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -134,7 +201,7 @@ router.post("/login", loginLimiter, async (request, response, next) => {
 
 // Check credentials against the administrator account in Neon.
 const loginResult = await pool.query(
-  `SELECT id, password_salt, password_hash
+  `SELECT id, password_salt, password_hash, status, role
    FROM administrators
    WHERE username = $1`,
   [username]
@@ -163,6 +230,15 @@ const administrator = loginResult.rows[0];
     });
   }
 
+  if (administrator.status !== "approved") {
+  return response.status(403).json({
+    message:
+      administrator.status === "pending"
+        ? "Your account is waiting for approval."
+        : "Your account does not have access. Please contact the church."
+  });
+}
+
   // Replace the old session after successful authentication.
   request.session.regenerate(error => {
     if (error) {
@@ -186,14 +262,98 @@ const administrator = loginResult.rows[0];
 });
 
 // Protect every route below this point.
-router.use((request, response, next) => {
+router.use(async (request, response, next) => {
   if (!request.session.adminId) {
     return response.status(401).json({
       message: "Please sign in."
     });
   }
 
+  const result = await pool.query(
+    `SELECT id, username, status, role
+     FROM administrators
+     WHERE id = $1`,
+    [request.session.adminId]
+  );
+
+  const account = result.rows[0];
+
+  if (!account || account.status !== "approved") {
+    return request.session.destroy(error => {
+      if (error) return next(error);
+
+      response.clearCookie("church.admin", {
+        path: "/admin"
+      });
+
+      response.status(401).json({
+        message: "Your account does not have access. Please sign in."
+      });
+    });
+  }
+
+  request.adminAccount = account;
   next();
+});
+
+
+// Only approved account managers can use these routes.
+router.use("/accounts", (request, response, next) => {
+  if (request.adminAccount.role !== "manager") {
+    return response.status(403).json({
+      message: "Only account managers can manage staff accounts."
+    });
+  }
+
+  next();
+});
+
+// List accounts awaiting approval.
+router.get("/accounts", async (request, response) => {
+  const result = await pool.query(`
+    SELECT id, username, created_at
+    FROM administrators
+    WHERE status = 'pending' AND role = 'staff'
+    ORDER BY created_at ASC, id ASC
+  `);
+
+  response.json({ accounts: result.rows });
+});
+
+// Approve or reject a pending staff account.
+router.patch("/accounts/:id", async (request, response) => {
+  const id = Number(request.params.id);
+  const status = request.body?.status;
+
+  if (
+    !Number.isSafeInteger(id) ||
+    id < 1 ||
+    !["approved", "rejected"].includes(status)
+  ) {
+    return response.status(400).json({
+      message: "Invalid account update."
+    });
+  }
+
+  const result = await pool.query(
+    `UPDATE administrators
+     SET status = $1
+     WHERE id = $2 AND status = 'pending' AND role = 'staff'
+     RETURNING id`,
+    [status, id]
+  );
+
+  if (!result.rowCount) {
+    return response.status(409).json({
+      message: "This account is no longer awaiting approval. Refresh the list."
+    });
+  }
+
+  response.json({
+    message: status === "approved"
+      ? "Staff account approved."
+      : "Staff account rejected."
+  });
 });
 
 // Protected event management.
