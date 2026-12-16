@@ -13,6 +13,22 @@ app.use("/api/events", (request, response, next) => {
   );
   next();
 });
+app.use("/api/prayer-requests", (request, response, next) => {
+  if (request.get("origin") === "https://drmluke.github.io") {
+    response.setHeader(
+      "Access-Control-Allow-Origin",
+      "https://drmluke.github.io"
+    );
+    response.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    response.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+
+  if (request.method === "OPTIONS") {
+    return response.sendStatus(204);
+  }
+
+  next();
+});
 // Render forwards HTTPS requests through a proxy.
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
@@ -33,16 +49,11 @@ app.use("/admin", require("./admin-routes"));
 // Receive and save a prayer request.
 app.post("/api/prayer-requests", async (request, response) => {
   // Accept requests from this local website only.
-  const allowedOrigins = [
-    `http://localhost:${PORT}`,
-    `http://127.0.0.1:${PORT}`
-  ];
-
-  if (!allowedOrigins.includes(request.get("origin"))) {
-    return response.status(403).json({
-      message: "Please submit through the local church website."
-    });
-  }
+const allowedOrigins = [
+  "https://drmluke.github.io",
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`
+];
 
   if (!request.is("application/json")) {
     return response.status(415).json({
