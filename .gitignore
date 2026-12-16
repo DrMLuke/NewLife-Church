@@ -1,0 +1,20 @@
+
+# Installed dependencies
+node_modules/
+
+# Private databases and administrator records
+data/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Local settings and temporary files
+.vscode/
+work/
+*.log

@@ -1,0 +1,88 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <!-- Browser settings -->
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Administrator Login | New Life Church</title>
+
+    <!-- Administrator page styling -->
+    <link rel="stylesheet" href="styleadmin.css">
+
+    <!-- Administrator login behaviour -->
+    <script src="admin-login.js" defer></script>
+  </head>
+
+  <body>
+    <main class="admin-login">
+      <!-- Church identity -->
+      <a href="https://drmluke.github.io/NewLife-Church/" target="_blank" rel="noopener noreferrer">
+        <img
+          class="admin-logo"
+          src="Images/Logo.jpeg"
+          alt="New Life Church home"
+        >
+      </a>
+
+      <p class="admin-label">
+        Church administration
+      </p>
+
+      <h1>
+        Welcome back.
+      </h1>
+
+      <p>
+        Sign in with the administrator account you created.
+      </p>
+
+      <!-- Credentials are checked by the server -->
+      <form id="admin-login-form">
+        <label for="admin-username">
+          Username
+        </label>
+
+        <input
+          id="admin-username"
+          name="username"
+          type="text"
+          autocomplete="username"
+          maxlength="50"
+          required
+        >
+
+        <label for="admin-password">
+          Password
+        </label>
+
+        <input
+          id="admin-password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          minlength="12"
+          maxlength="128"
+          required
+        >
+
+        <button id="login-button" type="submit" disabled>
+          Sign in
+        </button>
+      </form>
+
+      <!-- Login feedback stays on this page -->
+      <p id="login-status" role="status" tabindex="-1"></p>
+
+      <noscript>
+        JavaScript must be enabled to sign in.
+      </noscript>
+
+      <a class="return-link" href="https://drmluke.github.io/NewLife-Church/" target="_blank" rel="noopener noreferrer">
+        Return to website
+      </a>
+    </main>
+  </body>
+</html>
