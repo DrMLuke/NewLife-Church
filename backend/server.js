@@ -6,6 +6,13 @@ const path = require("node:path");
 const pool = require("./neon-db");
 
 const app = express();
+app.use("/api/events", (request, response, next) => {
+  response.setHeader(
+    "Access-Control-Allow-Origin",
+    "https://drmluke.github.io"
+  );
+  next();
+});
 // Render forwards HTTPS requests through a proxy.
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);

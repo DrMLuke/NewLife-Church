@@ -3,7 +3,7 @@
 
 // Local testing: website and API use the same server.
 // We will configure the hosted API address before publishing.
-const EVENTS_API = "/api/events";
+const EVENTS_API = "https://new-life-church-admin.onrender.com/api/events";
 
 let events = [];
 let loading = true;
