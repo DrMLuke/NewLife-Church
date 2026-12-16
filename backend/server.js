@@ -3,10 +3,18 @@
 // Load server tools and the database.
 const express = require("express");
 const path = require("node:path");
-const database = require("./database");
+const pool = require("./neon-db");
 
 const app = express();
-const PORT = 3000;
+// Render forwards HTTPS requests through a proxy.
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+const PORT = Number(process.env.PORT) || 3000;
+
+const HOST = process.env.NODE_ENV === "production"
+  ? "0.0.0.0"
+  : "127.0.0.1";
 
 // Accept small JSON submissions from the prayer form.
 app.use(express.json({
@@ -15,22 +23,8 @@ app.use(express.json({
 // Administrator login and protected request management.
 app.use("/admin", require("./admin-routes"));
 
-// Prepare a database query with placeholders.
-// Submitted values are passed separately from the SQL.
-const savePrayerRequest = database.prepare(`
-  INSERT INTO prayer_requests (
-    full_name,
-    email,
-    phone,
-    contact_method,
-    request,
-    categories
-  )
-  VALUES (?, ?, ?, ?, ?, ?)
-`);
-
 // Receive and save a prayer request.
-app.post("/api/prayer-requests", (request, response) => {
+app.post("/api/prayer-requests", async (request, response) => {
   // Accept requests from this local website only.
   const allowedOrigins = [
     `http://localhost:${PORT}`,
@@ -133,15 +127,26 @@ app.post("/api/prayer-requests", (request, response) => {
     });
   }
 
-  // Save only after all checks pass.
-  savePrayerRequest.run(
+// Save the validated request in Neon.
+await pool.query(
+  `INSERT INTO prayer_requests (
+    full_name,
+    email,
+    phone,
+    contact_method,
+    request,
+    categories
+  )
+  VALUES ($1, $2, $3, $4, $5, $6)`,
+  [
     fullName,
     email,
     phone,
     contactMethod,
     prayerText,
     JSON.stringify([...new Set(categories)])
-  );
+  ]
+);
 
   // Confirm only after the database saves the request.
   response.status(201).json({
@@ -188,10 +193,9 @@ app.get("/admin-events.js", (request, response) => {
   response.sendFile(path.join(__dirname, "admin-events.js"));
 });
 
-// Public visitors can read upcoming events.
-// Creating, editing and deleting still require administrator sign-in.
-app.get("/api/events", (request, response) => {
-  const events = database.prepare(`
+// Public calendar: read saved events from Neon.
+app.get("/api/events", async (request, response) => {
+  const result = await pool.query(`
     SELECT
       id,
       title,
@@ -199,20 +203,26 @@ app.get("/api/events", (request, response) => {
       location,
       description
     FROM events
-    WHERE starts_at >= ?
     ORDER BY starts_at ASC, id ASC
-    LIMIT 100
-  `).all(new Date().toISOString());
+  `);
 
   response.set("Cache-Control", "no-store");
 
-  response.json({ events });
+  response.json({
+    events: result.rows
+  });
 });
 
 // Serve the public Events page script.
 app.get("/events.js", (request, response) => {
   response.sendFile(path.join(__dirname, "events.js"));
 });
+
+// Preview the shared website through the local backend.
+app.use(
+  "/site",
+  express.static(path.join(__dirname, "..", "NewlifeWeb"))
+);
 
 // Private database and server files have no public route.
 // There is no public endpoint for reading prayer requests.
@@ -247,7 +257,13 @@ app.use((error, request, response, next) => {
     .send("The page could not be loaded.");
 });
 
-// Start the local server.
-app.listen(PORT, "127.0.0.1", () => {
-  console.log(`Website running at http://localhost:${PORT}`);
+// Use the hosting provider's port in production.
+app.listen(PORT, HOST, error => {
+  if (error) {
+    console.error("Server could not start:", error.code);
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(`Server running on port ${PORT}`);
 });

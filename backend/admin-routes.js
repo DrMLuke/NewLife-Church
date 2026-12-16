@@ -11,7 +11,14 @@ const {
   timingSafeEqual
 } = require("node:crypto");
 
-const database = require("./database");
+// Hosted PostgreSQL database.
+const pool = require("./neon-db");
+// Save login sessions in PostgreSQL.
+const PgSessionStore = require("connect-pg-simple")(session);
+
+if (!process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET is missing from backend/.env.");
+}
 
 const router = express.Router();
 
@@ -26,20 +33,25 @@ router.use((request, response, next) => {
 // Public hosting will need HTTPS and a production session store.
 router.use(session({
   name: "church.admin",
-  secret: randomBytes(32).toString("hex"),
+  secret: process.env.SESSION_SECRET,
+  store: new PgSessionStore({
+    pool,
+    tableName: "admin_sessions",
+    createTableIfMissing: true
+  }),
   resave: false,
   saveUninitialized: false,
   cookie: {
     path: "/admin",
     httpOnly: true,
     sameSite: "strict",
-    secure: false,
+secure: process.env.NODE_ENV === "production",
     maxAge: 30 * 60 * 1000
   }
 }));
 
 // Create a token that protects form actions.
-router.get("/session", (request, response) => {
+router.get("/session", async (request, response) => {
   if (!request.session.csrfToken) {
     request.session.csrfToken = randomBytes(32).toString("hex");
   }
@@ -56,10 +68,12 @@ router.use((request, response, next) => {
     return next();
   }
 
-  const allowedOrigins = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000"
-  ];
+const allowedOrigins = process.env.NODE_ENV === "production"
+  ? [process.env.APP_ORIGIN]
+  : [
+      "http://localhost:3000",
+      "http://127.0.0.1:3000"
+    ];
 
   const validOrigin = allowedOrigins.includes(
     request.get("origin")
@@ -97,7 +111,7 @@ const loginLimiter = rateLimit({
 });
 
 // Sign in using the account created in setup-admin.js.
-router.post("/login", loginLimiter, (request, response, next) => {
+router.post("/login", loginLimiter, async (request, response, next) => {
   const username =
     typeof request.body?.username === "string"
       ? request.body.username.trim().toLowerCase()
@@ -118,11 +132,15 @@ router.post("/login", loginLimiter, (request, response, next) => {
     });
   }
 
-  const administrator = database.prepare(`
-    SELECT id, password_salt, password_hash
-    FROM administrators
-    WHERE username = ?
-  `).get(username);
+// Check credentials against the administrator account in Neon.
+const loginResult = await pool.query(
+  `SELECT id, password_salt, password_hash
+   FROM administrators
+   WHERE username = $1`,
+  [username]
+);
+
+const administrator = loginResult.rows[0];
 
   // Also perform hashing for an unknown username.
   const salt = administrator
@@ -181,9 +199,9 @@ router.use((request, response, next) => {
 // Protected event management.
 router.use("/events", require("./event-routes"));
 
-// Read the latest 100 requests only after signing in.
-router.get("/requests", (request, response) => {
-  const requests = database.prepare(` 
+// Read private prayer requests from Neon.
+router.get("/requests", async (request, response) => {
+  const result = await pool.query(`
     SELECT
       id,
       full_name,
@@ -193,17 +211,22 @@ router.get("/requests", (request, response) => {
       request,
       categories,
       handled,
-      created_at
+      to_char(
+        created_at AT TIME ZONE 'UTC',
+        'YYYY-MM-DD HH24:MI:SS'
+      ) AS created_at
     FROM prayer_requests
     ORDER BY id DESC
     LIMIT 100
-  `).all();
+  `);
 
-  response.json({ requests });
+  response.json({
+    requests: result.rows
+  });
 });
 
-// Mark a request as handled or awaiting attention.
-router.patch("/requests/:id", (request, response) => {
+// Update a prayer request in Neon.
+router.patch("/requests/:id", async (request, response) => {
   const id = Number(request.params.id);
   const handled = request.body?.handled;
 
@@ -217,13 +240,14 @@ router.patch("/requests/:id", (request, response) => {
     });
   }
 
-  const result = database.prepare(`
-    UPDATE prayer_requests
-    SET handled = ?
-    WHERE id = ?
-  `).run(handled ? 1 : 0, id);
+  const result = await pool.query(
+    `UPDATE prayer_requests
+     SET handled = $1
+     WHERE id = $2`,
+    [handled ? 1 : 0, id]
+  );
 
-  if (!result.changes) {
+  if (!result.rowCount) {
     return response.status(404).json({
       message: "Prayer request not found."
     });

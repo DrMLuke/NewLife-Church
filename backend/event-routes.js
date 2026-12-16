@@ -1,16 +1,14 @@
-
 "use strict";
 
 const express = require("express");
-const database = require("./database");
+const pool = require("./neon-db");
 
 const router = express.Router();
 
-// Validate event information before saving.
+// Check event fields before saving.
 function readEvent(body) {
-  function text(value) {
-    return typeof value === "string" ? value.trim() : "";
-  }
+  const text = value =>
+    typeof value === "string" ? value.trim() : "";
 
   const title = text(body?.title);
   const startsAt = text(body?.startsAt);
@@ -18,64 +16,50 @@ function readEvent(body) {
   const description = text(body?.description);
 
   if (!title || title.length > 150) {
-    return {
-      error: "Enter an event title of 1–150 characters."
-    };
+    return { error: "Enter a title of 1–150 characters." };
   }
 
   if (!location || location.length > 250) {
-    return {
-      error: "Enter a location of 1–250 characters."
-    };
+    return { error: "Enter a location of 1–250 characters." };
   }
 
   if (!description || description.length > 3000) {
-    return {
-      error: "Enter a description of 1–3,000 characters."
-    };
+    return { error: "Enter a description of 1–3,000 characters." };
   }
 
-  // The browser will convert the event time to UTC.
   const date = new Date(startsAt);
 
   if (
     Number.isNaN(date.getTime()) ||
     date.toISOString() !== startsAt
   ) {
-    return {
-      error: "Enter a valid event date and time."
-    };
+    return { error: "Enter a valid event date and time." };
   }
 
-  return {
-    title,
-    startsAt,
-    location,
-    description
-  };
+  return { title, startsAt, location, description };
 }
 
-// Read and validate an event ID.
 function readId(value) {
   const id = Number(value);
-
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-// List events for the signed-in administrator.
-router.get("/", (request, response) => {
-  const events = database.prepare(`
+// These routes remain behind the protection in admin-routes.js.
+
+// Read saved events.
+router.get("/", async (request, response) => {
+  const result = await pool.query(`
     SELECT id, title, starts_at, location, description
     FROM events
     ORDER BY starts_at DESC, id DESC
     LIMIT 200
-  `).all();
+  `);
 
-  response.json({ events });
+  response.json({ events: result.rows });
 });
 
 // Create an event.
-router.post("/", (request, response) => {
+router.post("/", async (request, response) => {
   const event = readEvent(request.body);
 
   if (event.error) {
@@ -84,19 +68,17 @@ router.post("/", (request, response) => {
     });
   }
 
-  database.prepare(`
-    INSERT INTO events (
-      title,
-      starts_at,
-      location,
-      description
+  await pool.query(
+    `INSERT INTO events (
+      title, starts_at, location, description
     )
-    VALUES (?, ?, ?, ?)
-  `).run(
-    event.title,
-    event.startsAt,
-    event.location,
-    event.description
+    VALUES ($1, $2, $3, $4)`,
+    [
+      event.title,
+      event.startsAt,
+      event.location,
+      event.description
+    ]
   );
 
   response.status(201).json({
@@ -104,8 +86,8 @@ router.post("/", (request, response) => {
   });
 });
 
-// Update an existing event.
-router.patch("/:id", (request, response) => {
+// Edit an event.
+router.patch("/:id", async (request, response) => {
   const id = readId(request.params.id);
 
   if (!id) {
@@ -122,23 +104,23 @@ router.patch("/:id", (request, response) => {
     });
   }
 
-  const result = database.prepare(`
-    UPDATE events
-    SET
-      title = ?,
-      starts_at = ?,
-      location = ?,
-      description = ?
-    WHERE id = ?
-  `).run(
-    event.title,
-    event.startsAt,
-    event.location,
-    event.description,
-    id
+  const result = await pool.query(
+    `UPDATE events
+     SET title = $1,
+         starts_at = $2,
+         location = $3,
+         description = $4
+     WHERE id = $5`,
+    [
+      event.title,
+      event.startsAt,
+      event.location,
+      event.description,
+      id
+    ]
   );
 
-  if (!result.changes) {
+  if (!result.rowCount) {
     return response.status(404).json({
       message: "Event not found."
     });
@@ -150,7 +132,7 @@ router.patch("/:id", (request, response) => {
 });
 
 // Delete an event.
-router.delete("/:id", (request, response) => {
+router.delete("/:id", async (request, response) => {
   const id = readId(request.params.id);
 
   if (!id) {
@@ -159,12 +141,12 @@ router.delete("/:id", (request, response) => {
     });
   }
 
-  const result = database.prepare(`
-    DELETE FROM events
-    WHERE id = ?
-  `).run(id);
+  const result = await pool.query(
+    "DELETE FROM events WHERE id = $1",
+    [id]
+  );
 
-  if (!result.changes) {
+  if (!result.rowCount) {
     return response.status(404).json({
       message: "Event not found."
     });
