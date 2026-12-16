@@ -6,6 +6,7 @@ const list = document.getElementById("requests-list");
 const statusMessage = document.getElementById("dashboard-status");
 const refreshButton = document.getElementById("refresh-requests");
 const signOutButton = document.getElementById("sign-out");
+const showHandled = document.getElementById("show-handled");
 
 let csrfToken = "";
 
@@ -137,21 +138,35 @@ async function loadRequests() {
 
     list.replaceChildren();
 
-    if (!result.requests.length) {
-      statusMessage.textContent = "No prayer requests have been saved yet.";
+    const visibleRequests = result.requests.filter(prayer =>
+      showHandled.checked || !Boolean(prayer.handled)
+    );
+
+    if (!visibleRequests.length) {
+      statusMessage.textContent = !result.requests.length
+        ? "No prayer requests have been saved yet."
+        : "No requests awaiting attention in the latest requests. Tick Show handled requests to see handled ones.";
       return;
     }
 
-    for (const prayer of result.requests) {
+    for (const prayer of visibleRequests) {
       list.append(createRequestCard(prayer));
     }
 
     statusMessage.textContent =
-      `${result.requests.length} request(s) loaded.`;
+      `${visibleRequests.length} prayer request(s) shown.`;
   } finally {
     refreshButton.disabled = false;
   }
 }
+
+showHandled.addEventListener("change", async () => {
+  try {
+    await loadRequests();
+  } catch (error) {
+    statusMessage.textContent = error.message;
+  }
+});
 
 // Verify the login before displaying the dashboard.
 async function startDashboard() {
