@@ -196,6 +196,14 @@ app.get("/prayer.js", (request, response) => {
   response.sendFile(path.join(__dirname, "prayer.js"));
 });
 
+app.get("/admin-register.js", (request, response) => {
+  response.sendFile(path.join(__dirname, "admin-register.js"));
+});
+
+app.get("/admin-accounts.js", (request, response) => {
+  response.sendFile(path.join(__dirname, "admin-accounts.js"));
+});
+
 // Serve the administrator login script.
 app.get("/admin-login.js", (request, response) => {
   response.sendFile(path.join(__dirname, "admin-login.js"));

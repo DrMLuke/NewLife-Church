@@ -67,11 +67,24 @@
           maxlength="128"
           required
         >
-
+<button
+  id="toggle-password"
+  type="button"
+  aria-label="Show password"
+  aria-controls="admin-password"
+  aria-pressed="false"
+>
+  👁 Show password
+</button>
         <button id="login-button" type="submit" disabled>
           Sign in
         </button>
       </form>
+
+      <p>
+  New staff member?
+  <a href="admin-register.html">Create administrator account</a>
+</p>
 
       <!-- Login feedback stays on this page -->
       <p id="login-status" role="status" tabindex="-1"></p>

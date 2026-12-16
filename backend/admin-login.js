@@ -93,3 +93,21 @@ window.location.replace("admin-dashboard.html");
 });
 
 prepareLogin();
+
+const passwordField = document.getElementById("admin-password");
+const passwordToggle = document.getElementById("toggle-password");
+
+passwordToggle.addEventListener("click", () => {
+  const showPassword = passwordField.type === "password";
+
+  passwordField.type = showPassword ? "text" : "password";
+  passwordToggle.textContent = showPassword
+    ? "🙈 Hide password"
+    : "👁 Show password";
+
+  passwordToggle.setAttribute(
+    "aria-label",
+    showPassword ? "Hide password" : "Show password"
+  );
+  passwordToggle.setAttribute("aria-pressed", String(showPassword));
+});

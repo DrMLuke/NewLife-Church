@@ -1,0 +1,45 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create Staff Account | New Life Church</title>
+  <link rel="stylesheet" href="styleadmin.css">
+  <script src="admin-register.js" defer></script>
+</head>
+<body>
+  <main class="admin-login">
+    <img class="admin-logo" src="Images/Logo.jpeg" alt="New Life Church">
+    <p class="admin-label">Church administration</p>
+    <h1>Create staff account</h1>
+    <p>Your account must be approved before you can access administration.</p>
+
+    <form id="register-form">
+      <label for="register-username">Username</label>
+      <input id="register-username" name="username" type="text"
+        autocomplete="username" minlength="3" maxlength="50"
+        pattern="[a-zA-Z0-9._\-]{3,50}" required>
+
+      <label for="register-password">Password</label>
+      <input id="register-password" name="password" type="password"
+        autocomplete="new-password" minlength="12" maxlength="128" required>
+
+      <label for="register-confirmation">Repeat password</label>
+      <input id="register-confirmation" name="confirmation" type="password"
+        autocomplete="new-password" minlength="12" maxlength="128" required>
+
+      <button id="show-passwords" type="button"
+        aria-pressed="false">👁 Show passwords</button>
+
+      <button id="register-button" type="submit" disabled>
+        Create account
+      </button>
+    </form>
+
+    <p id="register-status" role="status" tabindex="-1"></p>
+    <noscript>JavaScript must be enabled to register.</noscript>
+    <a class="return-link" href="admin-login.html">Back to sign in</a>
+  </main>
+</body>
+</html>
